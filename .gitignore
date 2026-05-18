@@ -1,0 +1,11 @@
+# dependencies
+node_modules/
+
+# secrets — real credentials, never commit
+.env
+
+# runtime logs
+*.log
+
+# misc
+*.zip
