@@ -13,10 +13,26 @@
 
 ## Запуск
 
+Перед запуском в каждом сервисе нужен файл `.env` — скопировать из `.env.example`
+и заполнить реальными значениями.
+
+### Вариант 1 — Docker Compose (рекомендуется)
+
+Поднимает все три сервиса одновременно одной командой:
+
+```bash
+docker compose up --build      # собрать и запустить
+docker compose down            # остановить
+```
+
+`docker-compose.yml` пробрасывает порты `3001/3002/3003`, читает секреты из `.env`
+каждого сервиса и настраивает сеть, в которой сервисы видят друг друга по имени.
+
+### Вариант 2 — локально
+
 ```bash
 # для каждого сервиса:
 cd <service>
-cp .env.example .env      # затем заполнить реальными значениями
 npm install
 npm start
 ```
@@ -51,8 +67,24 @@ curl http://localhost:3003/healthcheck
 
 Поток событий: `PATCH match status=completed` → Service Bus → listener feedback-service → запись feedback.
 
+## Тесты, линт, CI
+
+В каждом сервисе:
+
+```bash
+npm run lint   # статическая валидация кода (ESLint)
+npm test       # юнит-тесты (Jest) — с моками БД и Service Bus, без сети
+```
+
+CI: `azure-pipelines.yml` в каждом сервисе выполняет `npm ci` → `lint` → `test`
+в Azure DevOps.
+
 ## Примечания
 
+- **Docker.** Образы на базе `node:20-alpine`, в образ ставятся только production-зависимости.
+  Тесты, `.env` и `node_modules` исключены через `.dockerignore`.
+- **Логирование.** winston (`src/logger.js`): уровни, таймстампы, имя сервиса.
+  Middleware логирует каждый HTTP-запрос — для упрощения отладки.
 - **Таблица feedback.** Сервис пишет в `feedback_service.match_feedback`, а не в
   `feedback_service.feedback`: в общей БД имя `feedback_service.feedback` уже занято
   таблицей другого приложения с несовместимой схемой.

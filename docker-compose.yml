@@ -1,0 +1,59 @@
+# Runs all three microservices together.
+# Each service still connects to Azure SQL and Azure Service Bus (cloud) —
+# no local database container is required.
+#
+# Usage:
+#   docker compose up --build
+#
+# Each service reads its secrets from its own .env file (see .env.example).
+
+services:
+  user-service:
+    build: ./user-service
+    container_name: user-service
+    ports:
+      - "3001:3001"
+    env_file:
+      - ./user-service/.env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:3001/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  match-service:
+    build: ./match-service
+    container_name: match-service
+    ports:
+      - "3002:3002"
+    env_file:
+      - ./match-service/.env
+    environment:
+      # Inside the compose network services reach each other by name, not localhost.
+      - USER_SERVICE_URL=http://user-service:3001
+    depends_on:
+      - user-service
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:3002/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  feedback-service:
+    build: ./feedback-service
+    container_name: feedback-service
+    ports:
+      - "3003:3003"
+    env_file:
+      - ./feedback-service/.env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:3003/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s

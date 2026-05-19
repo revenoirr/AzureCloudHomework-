@@ -4,6 +4,9 @@ jest.mock('../src/db', () => ({
   seedData: jest.fn(),
   sql: new Proxy({}, { get: () => 'MOCK_TYPE' }),
 }));
+jest.mock('../src/logger', () => ({
+  info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn(),
+}));
 
 const request = require('supertest');
 const express = require('express');
@@ -15,7 +18,9 @@ function mockPool(recordset) {
     input: jest.fn().mockReturnThis(),
     query: jest.fn().mockResolvedValue({ recordset }),
   };
-  return { request: () => req };
+  const pool = { request: jest.fn(() => req) };
+  pool.req = req;
+  return pool;
 }
 
 function makeApp() {
@@ -36,6 +41,13 @@ describe('GET /api/feedback/byMatch/:matchId', () => {
     expect(res.body).toEqual(rows);
   });
 
+  test('queries by the matchId from the route', async () => {
+    const pool = mockPool([]);
+    getPool.mockResolvedValue(pool);
+    await request(makeApp()).get('/api/feedback/byMatch/abc-123');
+    expect(pool.req.input).toHaveBeenCalledWith('matchId', expect.anything(), 'abc-123');
+  });
+
   test('returns 500 when the database fails', async () => {
     getPool.mockRejectedValue(new Error('db down'));
     const res = await request(makeApp()).get('/api/feedback/byMatch/m1');
@@ -51,5 +63,12 @@ describe('GET /api/feedback/byUser/:userId', () => {
     const res = await request(makeApp()).get('/api/feedback/byUser/u1');
     expect(res.status).toBe(200);
     expect(res.body).toEqual(rows);
+  });
+
+  test('queries by the userId from the route', async () => {
+    const pool = mockPool([]);
+    getPool.mockResolvedValue(pool);
+    await request(makeApp()).get('/api/feedback/byUser/user-9');
+    expect(pool.req.input).toHaveBeenCalledWith('userId', expect.anything(), 'user-9');
   });
 });
