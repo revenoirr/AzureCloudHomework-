@@ -1,4 +1,6 @@
 const sql = require('mssql');
+const logger = require('./logger');
+
 const config = {
   server: process.env.DB_SERVER,
   database: process.env.DB_DATABASE,
@@ -16,11 +18,11 @@ async function getPool() {
   for (let attempt = 1; attempt <= 5; attempt++) {
     try {
       pool = await sql.connect(config);
-      console.log('[UserService] Connected to Azure SQL');
+      logger.info('Connected to Azure SQL');
       return pool;
     } catch (err) {
       lastErr = err;
-      console.warn(`[UserService] DB connect attempt ${attempt}/5 failed: ${err.code || err.message}`);
+      logger.warn(`DB connect attempt ${attempt}/5 failed: ${err.code || err.message}`);
       await new Promise((r) => setTimeout(r, 5000));
     }
   }
@@ -43,7 +45,7 @@ async function initSchema() {
       updated_at        DATETIME2     NOT NULL DEFAULT GETUTCDATE()
     )
   `);
-  console.log('[UserService] Schema ready');
+  logger.info('Schema ready');
 }
 async function seedData() {
   const db = await getPool();
@@ -57,6 +59,6 @@ async function seedData() {
     ('Carlos Ruiz','carlos@example.com','es','fr','B2'),
     ('Yuki Tanaka','yuki@example.com','ja','en','A1')
   `);
-  console.log('[UserService] Seed data inserted');
+  logger.info('Seed data inserted');
 }
 module.exports = { getPool, initSchema, seedData, sql };
